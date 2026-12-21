@@ -5,10 +5,11 @@ import Link from "next/link";
 import { Center, Loader, Title } from "@mantine/core";
 import {
   DeadlineChip,
-  PriorityBadge,
   StatusBadge,
   type SchoolRow,
 } from "../components/school-list";
+import { SchoolLogo } from "../components/SchoolLogo";
+import { DeadlineTimeline } from "../components/deadline-timeline";
 import {
   cardStyle,
   deadlineInfo,
@@ -21,21 +22,17 @@ import {
 } from "../theme";
 
 /** Statuses where the deadline is history rather than something to chase. */
-const FINISHED_STATUSES = new Set(["APPLIED", "ACCEPTED", "REJECTED"]);
-
-const rowStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 12,
-  padding: "10px 0",
-  flexWrap: "wrap",
-};
+const FINISHED_STATUSES = new Set(["APPLIED", "ACCEPTED", "WAITLISTED", "REJECTED"]);
 
 const nameLinkStyle: CSSProperties = {
   color: ui.ink,
   fontSize: 14,
   fontWeight: 500,
   textDecoration: "none",
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
 };
 
 const dateStyle: CSSProperties = {
@@ -67,15 +64,30 @@ function Section({
 }
 
 /** Rows inside a section are separated by hairlines, not boxed individually. */
-function Row({ index, children }: { index: number; children: React.ReactNode }) {
+function Row({
+  index,
+  school,
+  muted,
+  children,
+}: {
+  index: number;
+  school: SchoolRow;
+  muted?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div
-      style={{
-        ...rowStyle,
-        borderTop: index === 0 ? "none" : `1px solid ${ui.border}`,
-      }}
+      className="deadline-row"
+      style={{ borderTop: index === 0 ? "none" : `1px solid ${ui.border}` }}
     >
-      {children}
+      <SchoolLogo school={school} size={24} />
+      <Link
+        href={`/schools/${school.id}`}
+        style={{ ...nameLinkStyle, color: muted ? ui.body : ui.ink, flex: 1 }}
+      >
+        {school.name}
+      </Link>
+      <div className="deadline-row-meta">{children}</div>
     </div>
   );
 }
@@ -160,11 +172,7 @@ export default function DeadlinesPage() {
   });
 
   const scheduledRow = (school: SchoolRow, index: number) => (
-    <Row key={school.id} index={index}>
-      <Link href={`/schools/${school.id}`} style={{ ...nameLinkStyle, flex: 1 }}>
-        {school.name}
-      </Link>
-      <PriorityBadge priority={school.priority} />
+    <Row key={school.id} index={index} school={school}>
       <span style={dateStyle}>{formatDate(school.deadline)}</span>
       <DeadlineChip deadline={school.deadline} status={school.status} />
       <StatusBadge status={school.status} />
@@ -178,8 +186,14 @@ export default function DeadlinesPage() {
           Deadlines
         </Title>
         <div style={{ color: ui.muted, fontSize: 13, marginTop: 4 }}>
-          {overdue.length} overdue · {thisWeek.length} due this week ·{" "}
-          {later.length} later
+          {[
+            overdue.length > 0 && `${overdue.length} overdue`,
+            `${thisWeek.length} due this week`,
+            `${later.length} later`,
+            `${finished.length} done`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </div>
       </div>
 
@@ -200,6 +214,8 @@ export default function DeadlinesPage() {
         </div>
       ) : (
         <>
+          <DeadlineTimeline schools={active} />
+
           <Section label="Overdue" count={overdue.length}>
             {overdue.map(scheduledRow)}
           </Section>
@@ -214,14 +230,7 @@ export default function DeadlinesPage() {
 
           <Section label="No deadline set" count={noDeadline.length}>
             {noDeadline.map((school, index) => (
-              <Row key={school.id} index={index}>
-                <Link
-                  href={`/schools/${school.id}`}
-                  style={{ ...nameLinkStyle, color: ui.body, flex: 1 }}
-                >
-                  {school.name}
-                </Link>
-                <PriorityBadge priority={school.priority} />
+              <Row key={school.id} index={index} school={school} muted>
                 <Link
                   href={`/schools/${school.id}`}
                   style={{ ...dateStyle, color: ui.muted, textDecoration: "none" }}
@@ -234,14 +243,7 @@ export default function DeadlinesPage() {
 
           <Section label="Done" count={finished.length}>
             {finished.map((school, index) => (
-              <Row key={school.id} index={index}>
-                <Link
-                  href={`/schools/${school.id}`}
-                  style={{ ...nameLinkStyle, color: ui.body, flex: 1 }}
-                >
-                  {school.name}
-                </Link>
-                <PriorityBadge priority={school.priority} />
+              <Row key={school.id} index={index} school={school} muted>
                 <span style={{ ...dateStyle, color: ui.muted }}>
                   {finishedNote(school)}
                 </span>

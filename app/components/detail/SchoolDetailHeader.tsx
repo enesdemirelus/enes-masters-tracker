@@ -4,11 +4,7 @@ import Link from "next/link";
 import { Button, Group, Text } from "@mantine/core";
 import { IconEdit } from "@tabler/icons-react";
 import { SchoolLogo } from "@/app/components/SchoolLogo";
-import {
-  ApplyOptionBadge,
-  PriorityBadge,
-  StatusBadge,
-} from "@/app/components/school-list";
+import { ApplyOptionBadge, StatusBadge } from "@/app/components/school-list";
 import { secondaryButtonStyle, ui, type SchoolFull } from "@/app/theme";
 
 export default function SchoolDetailHeader({
@@ -44,7 +40,6 @@ export default function SchoolDetailHeader({
             </Text>
             <Group gap={6} mt={8}>
               <StatusBadge status={school.status} />
-              <PriorityBadge priority={school.priority} />
               <ApplyOptionBadge
                 option={school.apply_option}
                 note={school.apply_option_note}

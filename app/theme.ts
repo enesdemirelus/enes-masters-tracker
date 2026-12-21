@@ -3,7 +3,6 @@
 import type { CSSProperties } from "react";
 import { notifications } from "@mantine/notifications";
 
-export { DEFAULT_CHECKLIST } from "@/lib/defaults";
 
 /* -------------------------------------------------------------------------- */
 /* Tokens                                                                     */
@@ -55,6 +54,8 @@ export const ui = {
   dangerHover: "var(--app-danger-hover)",
   onDanger: "var(--app-on-danger)",
   warning: "var(--app-warning)",
+  /** Submitted-application accent (APPLIED). */
+  info: "var(--app-info)",
   /** @deprecated alias of `success`, kept for the original modal code. */
   positive: "var(--app-success)",
   shadow: "var(--app-shadow)",
@@ -377,8 +378,8 @@ export function fromDateInputValue(value: string): string | null {
   return `${value}T00:00:00.000Z`;
 }
 
-/** Statuses where a deadline is history, not a thing to chase. */
-const TERMINAL_STATUSES = new Set(["ACCEPTED", "REJECTED", "REMOVED"]);
+/** Statuses where a deadline is history (already submitted or decided), not a thing to chase. */
+const TERMINAL_STATUSES = new Set(["APPLIED", "ACCEPTED", "WAITLISTED", "REJECTED", "REMOVED"]);
 
 export interface DeadlineInfo {
   /** Chip text, or null when the school has no deadline set. */
@@ -451,11 +452,48 @@ export function deadlineColorHex(color: DeadlineInfo["color"]): string {
 export type SchoolStatus =
   | "APPLYING"
   | "APPLIED"
-  | "REJECTED"
   | "ACCEPTED"
+  | "WAITLISTED"
+  | "REJECTED"
   | "REMOVED";
-/** MAIN = a flagship choice; OTHERS = everything still on the list. */
-export type SchoolPriority = "MAIN" | "OTHERS";
+
+/** The application pipeline, in order (REMOVED is a separate "off the list" state). */
+export const SCHOOL_STATUSES: Exclude<SchoolStatus, "REMOVED">[] = [
+  "APPLYING",
+  "APPLIED",
+  "ACCEPTED",
+  "WAITLISTED",
+  "REJECTED",
+];
+
+export const STATUS_LABELS: Record<SchoolStatus, string> = {
+  APPLYING: "Applying",
+  APPLIED: "Applied",
+  ACCEPTED: "Accepted",
+  WAITLISTED: "Waitlisted",
+  REJECTED: "Rejected",
+  REMOVED: "Removed",
+};
+
+/** Dropdown data for every status picker. */
+export const STATUS_OPTIONS = SCHOOL_STATUSES.map((status) => ({
+  value: status,
+  label: STATUS_LABELS[status],
+}));
+
+const STATUS_COLORS: Record<SchoolStatus, string> = {
+  APPLYING: ui.muted,
+  APPLIED: ui.info,
+  ACCEPTED: ui.success,
+  WAITLISTED: ui.warning,
+  REJECTED: ui.danger,
+  REMOVED: ui.subtle,
+};
+
+export function statusColor(status: SchoolStatus): string {
+  return STATUS_COLORS[status] ?? ui.muted;
+}
+
 /** Which program option Enes will apply to at this school. */
 export type ApplyOption =
   | "NON_THESIS"
@@ -463,20 +501,6 @@ export type ApplyOption =
   | "BOTH"
   | "UNDECIDED";
 export type GreRequirement = "REQUIRED" | "OPTIONAL" | "NOT_REQUIRED";
-export type LetterStatusValue = "NOT_ASKED" | "ASKED" | "AGREED" | "SUBMITTED";
-
-export const PRIORITIES: SchoolPriority[] = ["MAIN", "OTHERS"];
-
-export const PRIORITY_LABELS: Record<SchoolPriority, string> = {
-  MAIN: "Main",
-  OTHERS: "Others",
-};
-
-/** Dropdown data for every priority picker. */
-export const PRIORITY_OPTIONS = PRIORITIES.map((priority) => ({
-  value: priority,
-  label: PRIORITY_LABELS[priority],
-}));
 
 export const APPLY_OPTIONS: ApplyOption[] = [
   "NON_THESIS",
@@ -498,72 +522,12 @@ export const APPLY_OPTION_OPTIONS = APPLY_OPTIONS.map((option) => ({
   label: APPLY_OPTION_LABELS[option],
 }));
 
-export const LETTER_STATUSES: LetterStatusValue[] = [
-  "NOT_ASKED",
-  "ASKED",
-  "AGREED",
-  "SUBMITTED",
-];
-
-export const LETTER_STATUS_LABELS: Record<LetterStatusValue, string> = {
-  NOT_ASKED: "Not asked",
-  ASKED: "Asked",
-  AGREED: "Agreed",
-  SUBMITTED: "Submitted",
-};
-
-/** Dropdown data for every letter-status picker. */
-export const LETTER_STATUS_OPTIONS = LETTER_STATUSES.map((status) => ({
-  value: status,
-  label: LETTER_STATUS_LABELS[status],
-}));
-
-/**
- * Only a submitted letter (green) and an outstanding ask (amber) earn an
- * accent; "agreed" is neutral and "not asked" recedes, so the eye lands on the
- * requests that still need chasing.
- */
-const LETTER_STATUS_COLORS: Record<LetterStatusValue, string> = {
-  NOT_ASKED: ui.muted,
-  ASKED: ui.warning,
-  AGREED: ui.body,
-  SUBMITTED: ui.success,
-};
-
-export function letterStatusColor(status: LetterStatusValue): string {
-  return LETTER_STATUS_COLORS[status] ?? ui.muted;
-}
-
-export interface ChecklistItemRow {
-  id: string;
-  school_id: string;
-  title: string;
-  done: boolean;
-  order: number;
-}
-
-export interface RecommenderRow {
-  id: string;
-  name: string;
-  email: string;
-  notes: string;
-}
-
-export interface LetterRequestRow {
-  id: string;
-  school_id: string;
-  recommender_id: string;
-  status: LetterStatusValue;
-  recommender: RecommenderRow;
-}
-
-/** A `Schools` row plus its relations, as `/api/schools/[id]` returns it. */
+/** A `Schools` row, as `/api/schools/[id]` returns it. */
 export interface SchoolFull {
   id: string;
   name: string;
   location: string;
   status: SchoolStatus;
-  priority: SchoolPriority;
   logo: string;
   removal_reason: string | null;
   removed: boolean;
@@ -578,22 +542,8 @@ export interface SchoolFull {
   apply_option: ApplyOption;
   apply_option_note: string;
   deadline: string | null;
-  application_fee: number | null;
   program_url: string | null;
   portal_url: string | null;
   applied_date: string | null;
   decision_date: string | null;
-  checklist: ChecklistItemRow[];
-  letters: LetterRequestRow[];
-}
-
-/** A recommender plus the letter requests attached to it. */
-export interface RecommenderWithLetters extends RecommenderRow {
-  letters: Array<{
-    id: string;
-    school_id: string;
-    recommender_id: string;
-    status: LetterStatusValue;
-    school: { id: string; name: string; status: SchoolStatus };
-  }>;
 }

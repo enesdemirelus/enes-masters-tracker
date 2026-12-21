@@ -4,7 +4,6 @@ import { Stack, Text } from "@mantine/core";
 import {
   APPLY_OPTION_LABELS,
   getWhichLabel,
-  PRIORITY_LABELS,
   toDisplay,
   ui,
   type SchoolFull,
@@ -47,10 +46,6 @@ export default function ProgramDetailsCard({ school }: { school: SchoolFull }) {
   return (
     <DetailCard title="Program details">
       <Stack gap={2}>
-        <DetailRow
-          label="Priority"
-          value={PRIORITY_LABELS[school.priority] ?? toDisplay(school.priority)}
-        />
         <DetailRow
           label="Applying as"
           value={<ApplyOptionValue school={school} />}

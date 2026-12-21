@@ -18,6 +18,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json(deletedSchool);
   } catch (error) {
+    if ((error as { code?: string })?.code === "P2025") {
+      return NextResponse.json({ error: "School not found" }, { status: 404 });
+    }
     console.error("Error deleting school:", error);
     return NextResponse.json(
       { error: "Failed to delete school" },

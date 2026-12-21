@@ -10,9 +10,7 @@ import {
 import Link from "next/link";
 import { Center, Loader, MultiSelect, Table, Title } from "@mantine/core";
 import {
-  checklistProgress,
   DeadlineChip,
-  ProgressMeter,
   StatusBadge,
 } from "@/app/components/school-list";
 import {
@@ -23,7 +21,6 @@ import {
   inputStyles,
   notifyError,
   pageTitleStyle,
-  PRIORITY_LABELS,
   toDisplay,
   ui,
   type SchoolFull,
@@ -33,7 +30,7 @@ import {
 /* Types & constants                                                          */
 /* -------------------------------------------------------------------------- */
 
-/** The `/api/get-school` row shape, plus the thin checklist slice it includes. */
+/** The `/api/get-school` row shape. */
 interface CompareSchool
   extends Pick<
     SchoolFull,
@@ -41,7 +38,6 @@ interface CompareSchool
     | "name"
     | "location"
     | "status"
-    | "priority"
     | "apply_option"
     | "apply_option_note"
     | "gre"
@@ -50,12 +46,9 @@ interface CompareSchool
     | "professional_masters"
     | "duration"
     | "deadline"
-    | "application_fee"
     | "more_info_notes"
     | "removed"
-  > {
-  checklist: Array<{ done: boolean }>;
-}
+  > {}
 
 const MAX_COMPARED = 4;
 const STORAGE_KEY = "masters-tracker:compare-selection";
@@ -147,31 +140,11 @@ function DeadlineCell({ school }: { school: CompareSchool }) {
   );
 }
 
-function ChecklistCell({ school }: { school: CompareSchool }) {
-  // A school whose checklist has not been seeded yet still compares against the
-  // default template length, so the columns stay on the same scale.
-  const { done, total, ratio, complete } = checklistProgress(school);
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontWeight: 600, color: complete ? ui.success : ui.ink }}>
-        {done}/{total}
-      </span>
-      <ProgressMeter ratio={ratio} complete={complete} width={140} />
-    </div>
-  );
-}
-
 const ROWS: Array<{ label: string; render: (school: CompareSchool) => ReactNode }> =
   [
     {
       label: "Status",
       render: (school) => <StatusBadge status={school.status} />,
-    },
-    {
-      label: "Priority",
-      render: (school) =>
-        PRIORITY_LABELS[school.priority] ?? toDisplay(school.priority),
     },
     {
       label: "Applying as",
@@ -199,19 +172,6 @@ const ROWS: Array<{ label: string; render: (school: CompareSchool) => ReactNode 
         school.duration?.trim() ? school.duration : <Muted>—</Muted>,
     },
     { label: "Deadline", render: (school) => <DeadlineCell school={school} /> },
-    {
-      label: "Application fee",
-      render: (school) =>
-        school.application_fee == null ? (
-          <Muted>—</Muted>
-        ) : (
-          `$${school.application_fee.toLocaleString("en-US")}`
-        ),
-    },
-    {
-      label: "Checklist progress",
-      render: (school) => <ChecklistCell school={school} />,
-    },
     {
       label: "Notes",
       render: (school) => {

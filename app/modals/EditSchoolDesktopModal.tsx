@@ -28,7 +28,7 @@ import {
   toDisplay,
   ui,
 } from "./modalTheme";
-import { APPLY_OPTION_OPTIONS, PRIORITY_OPTIONS } from "@/app/theme";
+import { APPLY_OPTION_OPTIONS, STATUS_OPTIONS } from "@/app/theme";
 
 interface EditSchoolDesktopModalProps {
   opened: boolean;
@@ -38,8 +38,7 @@ interface EditSchoolDesktopModalProps {
   schoolIdProp: string;
   schoolNameProp: string;
   schoolLocationProp: string;
-  /** Raw enum value: "MAIN" | "OTHERS". */
-  schoolPriorityProp: string;
+  /** Raw enum value, e.g. "APPLYING" | "WAITLISTED" | "REMOVED". */
   schoolStatusProp: string;
   /** Raw enum value: "NON_THESIS" | "PROFESSIONAL" | "UNDECIDED". */
   schoolApplyOptionProp: string;
@@ -52,11 +51,13 @@ interface EditSchoolDesktopModalProps {
   schoolDurationProp?: string | null;
 }
 
-const STATUS_OPTIONS = ["Applying", "Applied", "Rejected", "Accepted"];
 // "Removed" is only offered for schools that are already removed, so that the
 // value round-trips on save. Active schools must go through the Remove button,
 // which collects the removal reason that /api/remove-school requires.
-const REMOVED_STATUS_OPTIONS = [...STATUS_OPTIONS, "Removed"];
+const REMOVED_STATUS_OPTIONS = [
+  ...STATUS_OPTIONS,
+  { value: "REMOVED", label: "Removed" },
+];
 const GRE_OPTIONS = ["Not Required", "Optional", "Required"];
 
 /** Enum value -> Select option label. Blank values stay blank (placeholder). */
@@ -72,7 +73,6 @@ function EditSchoolDesktopModal({
   schoolIdProp,
   schoolNameProp,
   schoolLocationProp,
-  schoolPriorityProp,
   schoolStatusProp,
   schoolApplyOptionProp,
   schoolApplyOptionNoteProp,
@@ -85,12 +85,11 @@ function EditSchoolDesktopModal({
 }: EditSchoolDesktopModalProps) {
   const [schoolName, setSchoolName] = useState(schoolNameProp);
   const [schoolLocation, setSchoolLocation] = useState(schoolLocationProp);
-  // Priority and apply-option Selects are keyed on the raw enum value, so no
+  // Status and apply-option Selects are keyed on the raw enum value, so no
   // label round-trip is needed for them.
-  const [schoolPriority, setSchoolPriority] = useState(
-    schoolPriorityProp || "OTHERS"
+  const [schoolStatus, setSchoolStatus] = useState(
+    schoolStatusProp || "APPLYING"
   );
-  const [schoolStatus, setSchoolStatus] = useState(toOption(schoolStatusProp));
   const [applyOption, setApplyOption] = useState(
     schoolApplyOptionProp || "UNDECIDED"
   );
@@ -114,7 +113,7 @@ function EditSchoolDesktopModal({
   >(null);
 
   const isRemoved =
-    schoolRemovedProp || toOption(schoolStatusProp) === "Removed";
+    schoolRemovedProp || schoolStatusProp === "REMOVED";
 
   const [
     removeConfirmOpened,
@@ -137,8 +136,7 @@ function EditSchoolDesktopModal({
   useEffect(() => {
     setSchoolName(schoolNameProp);
     setSchoolLocation(schoolLocationProp);
-    setSchoolPriority(schoolPriorityProp || "OTHERS");
-    setSchoolStatus(toOption(schoolStatusProp));
+    setSchoolStatus(schoolStatusProp || "APPLYING");
     setApplyOption(schoolApplyOptionProp || "UNDECIDED");
     setApplyOptionNote(schoolApplyOptionNoteProp ?? "");
     setGre(toOption(schoolGreProp) || "Not Required");
@@ -152,7 +150,6 @@ function EditSchoolDesktopModal({
     schoolIdProp,
     schoolNameProp,
     schoolLocationProp,
-    schoolPriorityProp,
     schoolStatusProp,
     schoolApplyOptionProp,
     schoolApplyOptionNoteProp,
@@ -179,7 +176,6 @@ function EditSchoolDesktopModal({
         name: schoolName.trim(),
         location: schoolLocation.trim(),
         // Raw enum values; the API also accepts display labels.
-        priority: schoolPriority,
         status: schoolStatus,
         apply_option: applyOption,
         apply_option_note: applyOptionNote.trim(),
@@ -324,23 +320,13 @@ function EditSchoolDesktopModal({
             styles={inputStyles}
           />
           <Select
-            label="Priority"
-            placeholder="Select a priority"
-            data={PRIORITY_OPTIONS}
-            size="md"
-            radius="md"
-            value={schoolPriority}
-            onChange={(value) => setSchoolPriority(value ?? "OTHERS")}
-            styles={inputStyles}
-          />
-          <Select
             label="Status"
             placeholder="Select a status"
             data={isRemoved ? REMOVED_STATUS_OPTIONS : STATUS_OPTIONS}
             size="md"
             radius="md"
             value={schoolStatus}
-            onChange={(value) => setSchoolStatus(value ?? "Applying")}
+            onChange={(value) => setSchoolStatus(value ?? "APPLYING")}
             styles={inputStyles}
           />
           <Select

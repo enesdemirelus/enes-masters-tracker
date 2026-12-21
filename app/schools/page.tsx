@@ -28,17 +28,17 @@ import {
 } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import { useIsMobile } from "@/lib/use-mobile";
-import MobileSchoolsView from "../components/MobileSchoolsView";
+import MobileSchoolsView, {
+  BatchHeading,
+  batchSections,
+  type BatchSection,
+} from "../components/MobileSchoolsView";
 import SchoolLogo from "../components/SchoolLogo";
 import { BoolMark } from "../components/detail/DetailCard";
 import {
   ApplyOptionBadge,
-  checklistProgress,
   compareSchools,
   DeadlineChip,
-  PriorityBadge,
-  ProgramMarks,
-  ProgressMeter,
   StatusBadge,
   type SchoolRow,
   type SortKey,
@@ -53,17 +53,15 @@ import {
   inputStyles,
   notifyError,
   pageTitleStyle,
-  PRIORITY_LABELS,
   primaryButtonStyle,
-  toDisplay,
+  SCHOOL_STATUSES,
+  STATUS_LABELS,
   ui,
-  type SchoolStatus,
 } from "../theme";
 
 /** "custom" first and default: it is Enes's own ranking from the spreadsheet. */
 const SORT_OPTIONS = [
   { label: "Custom", value: "custom" },
-  { label: "Priority", value: "priority" },
   { label: "Deadline", value: "deadline" },
   { label: "Name", value: "name" },
 ];
@@ -79,12 +77,7 @@ const VIEW_STORAGE_KEY = "masters-tracker:schools-view";
 const SORT_STORAGE_KEY = "masters-tracker:schools-sort";
 
 /** Order the status tallies read in, roughly the life cycle of an application. */
-const STATUS_SUMMARY_ORDER: SchoolStatus[] = [
-  "APPLYING",
-  "APPLIED",
-  "ACCEPTED",
-  "REJECTED",
-];
+const STATUS_SUMMARY_ORDER = SCHOOL_STATUSES;
 
 /** Section-label type, reused by the header cells and the "Removed" dividers. */
 const labelType: CSSProperties = {
@@ -108,6 +101,13 @@ const leftHeaderCellStyle: CSSProperties = {
 };
 
 const centerCellStyle: CSSProperties = { textAlign: "center" };
+
+/** A faint wash of the batch colour behind its heading row in the table. */
+const batchRowTint = (section: BatchSection): CSSProperties => ({
+  backgroundColor: section.batch
+    ? `color-mix(in srgb, ${section.batch.color} 7%, ${ui.surface})`
+    : ui.canvas,
+});
 
 export default function SchoolsPage() {
   const router = useRouter();
@@ -184,13 +184,12 @@ export default function SchoolsPage() {
       return true;
     }
     // Both the stored enum value and its display label are searchable, so
-    // "non-thesis" finds a NON_THESIS school and "main" finds a MAIN one.
+    // "non-thesis" finds a NON_THESIS school and "waitlisted" a WAITLISTED one.
     return [
       school.name,
       school.location,
       school.status,
-      school.priority,
-      PRIORITY_LABELS[school.priority],
+      STATUS_LABELS[school.status],
       school.apply_option,
       APPLY_OPTION_LABELS[school.apply_option],
       school.apply_option_note,
@@ -207,6 +206,18 @@ export default function SchoolsPage() {
     .filter((school) => school.removed)
     .sort((a, b) => compareSchools(a, b, sort));
 
+  // Active schools are shown batch by batch, the sort applying inside each.
+  // `ordered` is that on-screen order flattened: row indices and the reorder
+  // payload are both expressed against it.
+  const sections = batchSections(activeSchools);
+  const ordered = sections.flatMap((section) => section.items);
+  const sectionKeyOf = new Map(
+    sections.flatMap((section) =>
+      section.items.map((school) => [school.id, section.key] as const)
+    )
+  );
+  const dragSection = dragId ? sectionKeyOf.get(dragId) : undefined;
+
   /*
    * Dragging is only offered where the drop actually means something: the list
    * has to be showing the manual order, and it has to be showing *all* of it —
@@ -217,9 +228,6 @@ export default function SchoolsPage() {
   const canReorder =
     isMobile === false && view === "list" && sort === "custom" && !query;
 
-  const mainCount = activeSchools.filter(
-    (school) => school.priority === "MAIN"
-  ).length;
   const statusCounts = STATUS_SUMMARY_ORDER.map((status) => ({
     status,
     count: activeSchools.filter((school) => school.status === status).length,
@@ -261,8 +269,9 @@ export default function SchoolsPage() {
   }, [dragId]);
 
   /**
-   * Moves `id` to `targetIndex` in the active list and persists the whole
-   * ranking.
+   * Moves `id` to `targetIndex` in the on-screen active list and persists the
+   * whole ranking. Drops are only accepted inside the dragged row's own batch,
+   * so the move never carries a school across a batch heading.
    *
    * The request carries every school — active rows in their new order, then the
    * removed ones — because the endpoint rewrites `sort_order` to the index of
@@ -270,7 +279,7 @@ export default function SchoolsPage() {
    * ones' numbers out twice.
    */
   const commitReorder = async (id: string, targetIndex: number) => {
-    const from = activeSchools.findIndex((school) => school.id === id);
+    const from = ordered.findIndex((school) => school.id === id);
     if (from < 0) {
       return;
     }
@@ -281,7 +290,7 @@ export default function SchoolsPage() {
       return;
     }
 
-    const nextActive = [...activeSchools];
+    const nextActive = [...ordered];
     const [moved] = nextActive.splice(from, 1);
     nextActive.splice(to, 0, moved);
 
@@ -342,7 +351,13 @@ export default function SchoolsPage() {
     event: DragEvent<HTMLTableRowElement>,
     index: number
   ) => {
+    // Rows of another batch never preventDefault, so the browser shows them
+    // as no-drop targets and a release there is simply ignored.
     if (!dragId) {
+      return;
+    }
+    if (sectionKeyOf.get(ordered[index]?.id) !== dragSection) {
+      setDropIndex(null);
       return;
     }
     event.preventDefault();
@@ -366,30 +381,27 @@ export default function SchoolsPage() {
   /* List view                                                              */
   /* ---------------------------------------------------------------------- */
 
-  const columnCount = canReorder ? 11 : 10;
+  const columnCount = canReorder ? 9 : 8;
 
   const renderRow = (school: SchoolRow, index: number, isRemoved: boolean) => {
-    const progress = checklistProgress(school);
-    // The accent survives every sort order, so a flagship school stays findable
-    // even when the list is ordered by deadline or name.
-    const isMain = !isRemoved && school.priority === "MAIN";
     const draggable = canReorder && !isRemoved && !reordering;
     const isDragging = dragId === school.id;
     // The insertion line is drawn on the row it would push down, and on the
-    // bottom edge of the last row when the drop lands past the end.
-    const lineAbove = draggable && dropIndex === index;
+    // bottom edge of the batch's last row when the drop lands past its end.
+    // Only rows in the dragged batch show it: index N+1 is also the next
+    // batch's first row, which must not light up.
+    const inDragSection =
+      draggable && sectionKeyOf.get(school.id) === dragSection;
+    const lastInSection =
+      sectionKeyOf.get(ordered[index + 1]?.id) !== sectionKeyOf.get(school.id);
+    const lineAbove = inDragSection && dropIndex === index;
     const lineBelow =
-      draggable &&
-      dropIndex === activeSchools.length &&
-      index === activeSchools.length - 1;
+      inDragSection && lastInSection && dropIndex === index + 1;
 
-    const rowAccent = (first: boolean): CSSProperties | undefined => {
+    // The drop line is a `box-shadow` rather than a border: the table collapses
+    // its borders, so a real border would shift the cell's content.
+    const rowAccent = (): CSSProperties | undefined => {
       const shadows: string[] = [];
-      if (first && isMain) {
-        // `box-shadow` rather than `border-left`: the table collapses its
-        // borders, so a real border would shift the cell's content.
-        shadows.push(`inset 3px 0 0 0 ${ui.ink}`);
-      }
       if (lineAbove) {
         shadows.push(`inset 0 2px 0 0 ${ui.ink}`);
       }
@@ -421,7 +433,7 @@ export default function SchoolsPage() {
             style={{
               ...centerCellStyle,
               padding: "0 4px",
-              ...rowAccent(true),
+              ...rowAccent(),
             }}
             onClick={(event) => event.stopPropagation()}
           >
@@ -447,7 +459,7 @@ export default function SchoolsPage() {
           </Table.Td>
         )}
 
-        <Table.Td style={rowAccent(!canReorder)}>
+        <Table.Td style={rowAccent()}>
           <div
             style={{
               display: "flex",
@@ -477,22 +489,18 @@ export default function SchoolsPage() {
           </div>
         </Table.Td>
 
-        <Table.Td style={{ ...centerCellStyle, ...rowAccent(false) }}>
-          <PriorityBadge priority={school.priority} />
-        </Table.Td>
-
-        <Table.Td style={{ ...centerCellStyle, ...rowAccent(false) }}>
+        <Table.Td style={{ ...centerCellStyle, ...rowAccent() }}>
           <ApplyOptionBadge
             option={school.apply_option}
             note={school.apply_option_note}
           />
         </Table.Td>
 
-        <Table.Td style={{ ...centerCellStyle, ...rowAccent(false) }}>
+        <Table.Td style={{ ...centerCellStyle, ...rowAccent() }}>
           <StatusBadge status={school.status} />
         </Table.Td>
 
-        <Table.Td style={{ ...centerCellStyle, ...rowAccent(false) }}>
+        <Table.Td style={{ ...centerCellStyle, ...rowAccent() }}>
           {school.deadline ? (
             <div
               style={{
@@ -519,11 +527,11 @@ export default function SchoolsPage() {
 
         {/* The two program flags get a column each, spreadsheet-style: they are
             facts about the school and are read down the column, not per row. */}
-        <Table.Td style={{ ...centerCellStyle, ...rowAccent(false) }}>
+        <Table.Td style={{ ...centerCellStyle, ...rowAccent() }}>
           <BoolMark value={school.non_thesis_option} />
         </Table.Td>
 
-        <Table.Td style={{ ...centerCellStyle, ...rowAccent(false) }}>
+        <Table.Td style={{ ...centerCellStyle, ...rowAccent() }}>
           <BoolMark value={school.professional_masters} />
         </Table.Td>
 
@@ -532,38 +540,13 @@ export default function SchoolsPage() {
             ...centerCellStyle,
             fontSize: 13,
             color: school.duration ? ui.body : ui.muted,
-            ...rowAccent(false),
+            ...rowAccent(),
           }}
         >
           {school.duration || "—"}
         </Table.Td>
 
-        <Table.Td style={{ ...centerCellStyle, ...rowAccent(false) }}>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 5,
-            }}
-          >
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                color: progress.complete ? ui.success : ui.body,
-              }}
-            >
-              {progress.done}/{progress.total}
-            </span>
-            <ProgressMeter
-              ratio={progress.ratio}
-              complete={progress.complete}
-            />
-          </div>
-        </Table.Td>
-
-        <Table.Td style={{ ...centerCellStyle, ...rowAccent(false) }}>
+        <Table.Td style={{ ...centerCellStyle, ...rowAccent() }}>
           <ActionIcon
             variant="subtle"
             size="md"
@@ -584,7 +567,7 @@ export default function SchoolsPage() {
 
   const listView = (
     <div style={{ ...cardStyle, overflow: "hidden" }}>
-      <Table.ScrollContainer minWidth={canReorder ? 1060 : 1032}>
+      <Table.ScrollContainer minWidth={canReorder ? 898 : 870}>
         <Table
           highlightOnHover
           highlightOnHoverColor={ui.subtle}
@@ -598,9 +581,6 @@ export default function SchoolsPage() {
             <Table.Tr>
               {canReorder && <Table.Th style={{ width: 28 }} />}
               <Table.Th style={leftHeaderCellStyle}>School</Table.Th>
-              <Table.Th style={{ ...headerCellStyle, width: 80 }}>
-                Priority
-              </Table.Th>
               <Table.Th style={{ ...headerCellStyle, width: 108 }}>
                 Applying as
               </Table.Th>
@@ -619,16 +599,30 @@ export default function SchoolsPage() {
               <Table.Th style={{ ...headerCellStyle, width: 108 }}>
                 Duration
               </Table.Th>
-              <Table.Th style={{ ...headerCellStyle, width: 82 }}>
-                Progress
-              </Table.Th>
               <Table.Th style={{ ...headerCellStyle, width: 46 }} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {activeSchools.map((school, index) =>
-              renderRow(school, index, false)
-            )}
+            {sections.map((section) => {
+              const offset = ordered.indexOf(section.items[0]);
+              return [
+                <Table.Tr key={section.key}>
+                  <Table.Td
+                    colSpan={columnCount}
+                    style={{
+                      ...batchRowTint(section),
+                      borderTop: `1px solid ${ui.border}`,
+                      padding: "9px 16px",
+                    }}
+                  >
+                    <BatchHeading section={section} />
+                  </Table.Td>
+                </Table.Tr>,
+                ...section.items.map((school, i) =>
+                  renderRow(school, offset + i, false)
+                ),
+              ];
+            })}
 
             {activeSchools.length === 0 && removedSchools.length === 0 && (
               <Table.Tr>
@@ -676,174 +670,128 @@ export default function SchoolsPage() {
   /* Cards view                                                             */
   /* ---------------------------------------------------------------------- */
 
-  const renderCard = (school: SchoolRow, isRemoved: boolean) => {
-    const progress = checklistProgress(school);
-    const isMain = !isRemoved && school.priority === "MAIN";
-
-    return (
-      <div
-        key={school.id}
-        role="link"
-        tabIndex={0}
-        onClick={() => openDetail(school)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            openDetail(school);
-          }
-        }}
-        style={{
-          ...cardStyle,
-          padding: 12,
-          display: "flex",
-          flexDirection: "column",
-          gap: 10,
-          cursor: "pointer",
-          opacity: isRemoved ? 0.6 : 1,
-          // Spelled out rather than inherited from `cardStyle`: that object only
-          // carries the `border` shorthand, so a longhand read off it would be
-          // undefined and would wipe the left border on non-flagship cards.
-          borderLeft: isMain
-            ? `3px solid ${ui.ink}`
-            : `1px solid ${ui.border}`,
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            gap: 10,
-            minWidth: 0,
-          }}
-        >
-          <SchoolLogo school={school} size={30} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div
-              style={{
-                fontSize: 13.5,
-                fontWeight: 600,
-                lineHeight: 1.3,
-                color: isRemoved ? ui.body : ui.ink,
-              }}
-            >
-              {school.name}
-            </div>
-            <div style={{ fontSize: 11.5, color: ui.muted, marginTop: 2 }}>
-              {school.location}
-              {isRemoved && school.removal_reason
-                ? ` · ${school.removal_reason}`
-                : ""}
-            </div>
-          </div>
-          <ActionIcon
-            variant="subtle"
-            size="sm"
-            radius={6}
-            aria-label={`Edit ${school.name}`}
-            style={{ color: ui.muted, flexShrink: 0 }}
-            onClick={(event) => {
-              event.stopPropagation();
-              startEdit(school);
+  const renderCard = (school: SchoolRow, isRemoved: boolean) => (
+    <div
+      key={school.id}
+      role="link"
+      tabIndex={0}
+      className="school-card"
+      onClick={() => openDetail(school)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          openDetail(school);
+        }
+      }}
+      style={{
+        ...cardStyle,
+        padding: 16,
+        display: "flex",
+        flexDirection: "column",
+        gap: 16,
+        cursor: "pointer",
+        opacity: isRemoved ? 0.6 : 1,
+      }}
+    >
+      {/* Identity: logo, name (clamped to two lines so every card's header is
+          the same height), location. */}
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+        <SchoolLogo school={school} size={40} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            title={school.name}
+            style={{
+              fontSize: 14,
+              fontWeight: 600,
+              lineHeight: 1.35,
+              color: isRemoved ? ui.body : ui.ink,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
             }}
           >
-            <IconEdit size={14} />
-          </ActionIcon>
-        </div>
-
-        <div
-          style={{ display: "flex", flexWrap: "wrap", gap: 6, rowGap: 6 }}
-        >
-          <PriorityBadge priority={school.priority} />
-          <StatusBadge status={school.status} />
-          <ApplyOptionBadge
-            option={school.apply_option}
-            note={school.apply_option_note}
-          />
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-            paddingTop: 8,
-            borderTop: `1px solid ${ui.border}`,
-          }}
-        >
-          <ProgramMarks school={school} />
-          <span
+            {school.name}
+          </div>
+          <div
             style={{
               fontSize: 12,
-              color: school.duration ? ui.body : ui.muted,
+              color: ui.muted,
+              marginTop: 3,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
+            {school.location}
+            {isRemoved && school.removal_reason
+              ? ` · ${school.removal_reason}`
+              : ""}
+          </div>
+        </div>
+        <ActionIcon
+          variant="subtle"
+          size="sm"
+          radius={6}
+          className="school-card-edit"
+          aria-label={`Edit ${school.name}`}
+          style={{ color: ui.muted, flexShrink: 0, marginTop: -2 }}
+          onClick={(event) => {
+            event.stopPropagation();
+            startEdit(school);
+          }}
+        >
+          <IconEdit size={15} />
+        </ActionIcon>
+      </div>
+
+      {/* Footer: deadline on the left, status on the right — pinned to the
+          bottom so cards in a row line up. Program details live on the
+          school's own page. */}
+      <div
+        style={{
+          marginTop: "auto",
+          paddingTop: 12,
+          borderTop: `1px solid ${ui.border}`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 11, color: ui.muted, marginBottom: 2 }}>
+            Deadline
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: 13,
+              color: school.deadline ? ui.ink : ui.muted,
               whiteSpace: "nowrap",
             }}
           >
-            {school.duration || "—"}
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            minHeight: 20,
-          }}
-        >
-          {school.deadline ? (
-            <>
-              <span style={{ fontSize: 12, color: ui.body }}>
-                {formatDate(school.deadline)}
-              </span>
-              <DeadlineChip
-                deadline={school.deadline}
-                status={school.status}
-              />
-            </>
-          ) : (
-            <span style={{ fontSize: 12, color: ui.muted }}>No deadline</span>
-          )}
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            marginTop: "auto",
-          }}
-        >
-          <div style={{ flex: 1 }}>
-            <ProgressMeter
-              ratio={progress.ratio}
-              complete={progress.complete}
-              width="100%"
-            />
+            {school.deadline ? formatDate(school.deadline) : "Not set"}
+            {school.deadline && (
+              <DeadlineChip deadline={school.deadline} status={school.status} />
+            )}
           </div>
-          <span
-            style={{
-              flexShrink: 0,
-              fontSize: 11.5,
-              fontWeight: 600,
-              color: progress.complete ? ui.success : ui.body,
-            }}
-          >
-            {progress.done}/{progress.total}
-          </span>
         </div>
+        <StatusBadge status={school.status} />
       </div>
-    );
-  };
+    </div>
+  );
 
   const cardGridStyle: CSSProperties = {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(272px, 1fr))",
-    gap: 12,
+    gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+    gap: 14,
     alignItems: "stretch",
   };
 
   const cardsView = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       {activeSchools.length === 0 && removedSchools.length === 0 ? (
         <div
           style={{
@@ -859,9 +807,17 @@ export default function SchoolsPage() {
             : `No schools match “${searchQuery.trim()}”.`}
         </div>
       ) : (
-        <div style={cardGridStyle}>
-          {activeSchools.map((school) => renderCard(school, false))}
-        </div>
+        sections.map((section) => (
+          <div
+            key={section.key}
+            style={{ display: "flex", flexDirection: "column", gap: 10 }}
+          >
+            <BatchHeading section={section} />
+            <div style={cardGridStyle}>
+              {section.items.map((school) => renderCard(school, false))}
+            </div>
+          </div>
+        ))
       )}
 
       {removedSchools.length > 0 && (
@@ -902,11 +858,6 @@ export default function SchoolsPage() {
       <span style={{ color: ui.ink, fontWeight: 600 }}>
         {activeSchools.length} active
       </span>
-      {mainCount > 0 && (
-        <span style={{ color: ui.body }}>
-          <strong style={{ color: ui.ink }}>{mainCount}</strong> main
-        </span>
-      )}
       {statusCounts.map((entry) => (
         <span
           key={entry.status}
@@ -920,7 +871,7 @@ export default function SchoolsPage() {
           }}
         >
           <strong style={{ color: ui.ink }}>{entry.count}</strong>{" "}
-          {toDisplay(entry.status)}
+          {STATUS_LABELS[entry.status]}
         </span>
       ))}
       {removedSchools.length > 0 && (
@@ -1020,7 +971,6 @@ export default function SchoolsPage() {
           schoolIdProp={editTarget.id}
           schoolNameProp={editTarget.name}
           schoolLocationProp={editTarget.location}
-          schoolPriorityProp={editTarget.priority}
           schoolStatusProp={editTarget.status}
           schoolApplyOptionProp={editTarget.apply_option}
           schoolApplyOptionNoteProp={editTarget.apply_option_note}

@@ -4,9 +4,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
 
 model Schools {
@@ -14,7 +13,6 @@ model Schools {
   name                 String
   location             String
   status               Status    @default(APPLYING)
-  priority             Priority  @default(OTHERS)
   logo                 String    @default("")
   removal_reason       String?   @default("")
   removed              Boolean   @default(false)
@@ -32,55 +30,16 @@ model Schools {
   apply_option_note String      @default("")
 
   deadline        DateTime?
-  application_fee Int?
   program_url     String?   @default("")
   portal_url      String?   @default("")
   applied_date    DateTime?
   decision_date   DateTime?
-
-  checklist ChecklistItem[]
-  letters   LetterRequest[]
 }
 
-model ChecklistItem {
-  id        String  @id @default(cuid())
-  school_id String
-  school    Schools @relation(fields: [school_id], references: [id], onDelete: Cascade)
-  title     String
-  done      Boolean @default(false)
-  order     Int     @default(0)
-}
 
-model Recommender {
-  id      String          @id @default(cuid())
-  name    String
-  email   String          @default("")
-  notes   String          @default("")
-  letters LetterRequest[]
-}
 
-model LetterRequest {
-  id             String       @id @default(cuid())
-  school_id      String
-  recommender_id String
-  status         LetterStatus @default(NOT_ASKED)
-  school         Schools      @relation(fields: [school_id], references: [id], onDelete: Cascade)
-  recommender    Recommender  @relation(fields: [recommender_id], references: [id], onDelete: Cascade)
 
-  @@unique([school_id, recommender_id])
-}
 
-enum LetterStatus {
-  NOT_ASKED
-  ASKED
-  AGREED
-  SUBMITTED
-}
-
-enum Priority {
-  MAIN
-  OTHERS
-}
 
 enum ApplyOption {
   NON_THESIS
@@ -92,8 +51,9 @@ enum ApplyOption {
 enum Status {
   APPLYING
   APPLIED
-  REJECTED
   ACCEPTED
+  WAITLISTED
+  REJECTED
   REMOVED
 }
 

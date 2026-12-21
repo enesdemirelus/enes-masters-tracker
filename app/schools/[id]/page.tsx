@@ -8,12 +8,11 @@ import { useDisclosure } from "@mantine/hooks";
 import { useIsMobile } from "@/lib/use-mobile";
 import EditSchoolDesktopModal from "@/app/modals/EditSchoolDesktopModal";
 import ApplicationCard from "@/app/components/detail/ApplicationCard";
-import ChecklistCard from "@/app/components/detail/ChecklistCard";
 import KeyDatesCard from "@/app/components/detail/KeyDatesCard";
-import LettersCard from "@/app/components/detail/LettersCard";
 import NotesCard from "@/app/components/detail/NotesCard";
 import ProgramDetailsCard from "@/app/components/detail/ProgramDetailsCard";
 import SchoolDetailHeader from "@/app/components/detail/SchoolDetailHeader";
+import StatusPipelineCard from "@/app/components/detail/StatusPipelineCard";
 import {
   errorMessage,
   notifyError,
@@ -74,7 +73,7 @@ export default function SchoolDetailPage() {
     load();
   }, [schoolId, load]);
 
-  /** Partial field update; the response carries the school plus its relations. */
+  /** Partial field update; the response carries the updated school. */
   const patchSchool = useCallback(
     async (body: Record<string, unknown>, message: string) => {
       try {
@@ -106,7 +105,7 @@ export default function SchoolDetailPage() {
   );
 
   /**
-   * Server truth on demand. The checklist and letter cards call this after a
+   * Server truth on demand. The status pipeline card calls this after a
    * failed optimistic write instead of rolling back to their own snapshot,
    * which would clobber any sibling mutation that landed meanwhile.
    */
@@ -163,12 +162,7 @@ export default function SchoolDetailPage() {
 
   const rightColumn = (
     <Stack gap={16}>
-      <ChecklistCard
-        school={school}
-        onSchoolChange={setSchool}
-        onRefresh={refreshSchool}
-      />
-      <LettersCard
+      <StatusPipelineCard
         school={school}
         onSchoolChange={setSchool}
         onRefresh={refreshSchool}
@@ -205,7 +199,6 @@ export default function SchoolDetailPage() {
         schoolIdProp={school.id}
         schoolNameProp={school.name}
         schoolLocationProp={school.location}
-        schoolPriorityProp={school.priority}
         schoolStatusProp={school.status}
         schoolApplyOptionProp={school.apply_option}
         schoolApplyOptionNoteProp={school.apply_option_note}

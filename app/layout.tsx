@@ -24,7 +24,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Enes's Masters Tracker",
   description:
-    "Track master's program applications: schools, deadlines, recommenders and application status.",
+    "Track master's program applications: schools, deadlines and application status.",
 };
 
 export default function RootLayout({

@@ -16,7 +16,6 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
-  IconArrowsLeftRight,
   IconBuildingBank,
   IconCalendarDue,
   IconDeviceDesktop,
@@ -25,7 +24,6 @@ import {
   IconMenu2,
   IconMoon,
   IconSun,
-  IconUsers,
 } from "@tabler/icons-react";
 import { useIsMobile } from "@/lib/use-mobile";
 import {
@@ -43,8 +41,6 @@ const NAV_ITEMS = [
   { href: "/", label: "Dashboard", Icon: IconLayoutDashboard },
   { href: "/schools", label: "Schools", Icon: IconBuildingBank },
   { href: "/deadlines", label: "Deadlines", Icon: IconCalendarDue },
-  { href: "/recommenders", label: "Recommenders", Icon: IconUsers },
-  { href: "/compare", label: "Compare", Icon: IconArrowsLeftRight },
 ] as const;
 
 /**
@@ -60,13 +56,8 @@ function isActive(pathname: string, href: string): boolean {
 
 function Wordmark() {
   return (
-    <div>
-      <div style={{ fontSize: 16, fontWeight: 700, color: ui.ink }}>
-        Masters Tracker
-      </div>
-      <div style={{ fontSize: 11, color: ui.muted, marginTop: 2 }}>
-        application companion
-      </div>
+    <div style={{ fontSize: 16, fontWeight: 700, color: ui.ink }}>
+      Masters Tracker
     </div>
   );
 }
