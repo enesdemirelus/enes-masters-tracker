@@ -8,7 +8,7 @@ import readline from "node:readline";
 import { hashPassword } from "better-auth/crypto";
 import prismaPkg from "../app/generated/prisma/index.js";
 
-process.loadEnvFile?.(".env");
+try { process.loadEnvFile(".env"); } catch {} // no .env in production: vars come from the host
 const prisma = new prismaPkg.PrismaClient();
 const [cmd, rawEmail, ...nameParts] = process.argv.slice(2);
 const email = rawEmail?.trim().toLowerCase();

@@ -1,7 +1,7 @@
 // One-time import of a Supabase/Postgres dump (pg_dumpall plain SQL, optionally .gz)
 // into the local SQLite database. Wipes the Schools table first.
 // Usage: node scripts/import-supabase.cjs db-backup/<file>.backup.gz
-require("node:process").loadEnvFile?.(".env");
+try { require("node:process").loadEnvFile(".env"); } catch {} // optional locally
 const fs = require("node:fs");
 const zlib = require("node:zlib");
 const { PrismaClient } = require("../app/generated/prisma");
