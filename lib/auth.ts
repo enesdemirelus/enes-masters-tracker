@@ -28,7 +28,12 @@ export const auth = betterAuth({
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
   // Brute-force protection on sign-in (on in every env, not just production).
   rateLimit: { enabled: true, window: 60, max: 30 },
-  trustedOrigins: ["http://localhost:3000", "http://127.0.0.1:3000"],
+  // BETTER_AUTH_URL is always trusted; extra origins (comma-separated) via TRUSTED_ORIGINS.
+  trustedOrigins: [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    ...(process.env.TRUSTED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean),
+  ],
   telemetry: { enabled: false },
   plugins: [nextCookies()],
 });
