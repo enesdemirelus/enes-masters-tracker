@@ -51,5 +51,5 @@ export default async function middleware(req: NextRequest) {
 export const config = {
   runtime: "nodejs",
   // Everything except Next's static assets and the favicon.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png).*)"],
 };

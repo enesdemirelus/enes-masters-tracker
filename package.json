@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "prisma generate && next build",
-    "start": "next start -H ${TRACKER_HOST:-127.0.0.1} -p ${TRACKER_PORT:-3000}",
+    "prestart": "prisma migrate deploy",
+    "start": "next start -H ${TRACKER_HOST:-127.0.0.1} -p ${TRACKER_PORT:-${PORT:-3000}}",
     "db:migrate": "prisma migrate deploy",
     "db:import": "node scripts/import-supabase.cjs",
     "db:backup": "mkdir -p backups && sqlite3 data/tracker.db \".backup backups/tracker-$(date +%Y%m%d-%H%M%S).db\"",
@@ -23,6 +24,7 @@
     "axios": "^1.12.2",
     "better-auth": "^1.7.31",
     "next": "^15.5.31",
+    "prisma": "^6.16.3",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
@@ -31,7 +33,6 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "prisma": "^6.16.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
