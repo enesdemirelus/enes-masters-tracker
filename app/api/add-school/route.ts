@@ -3,10 +3,8 @@ import { prisma } from "@/prisma/client";
 import {
   ApplyOption,
   GreStatus,
-  Priority,
   Status,
 } from "@/app/generated/prisma";
-import { DEFAULT_CHECKLIST } from "@/lib/defaults";
 
 // Accepts both raw enum values ("NON_THESIS") and display strings
 // ("Non-Thesis") and normalizes them to the Prisma enum form.
@@ -54,7 +52,6 @@ export async function POST(request: Request) {
     }
 
     // Optional fields fall back to the schema defaults.
-    const priority = parseEnum(Priority, data.priority) ?? Priority.OTHERS;
     const gre = parseEnum(GreStatus, data.gre) ?? GreStatus.NOT_REQUIRED;
     const apply_option =
       parseEnum(ApplyOption, data.apply_option) ?? ApplyOption.UNDECIDED;
@@ -92,7 +89,16 @@ export async function POST(request: Request) {
     }
 
     const logoData = await logoResponse.json();
-    const logo_url = logoData[0]?.logo_url;
+    // logo.dev's default JPEG flattens transparent marks onto white (some come
+    // out blank), so always ask for PNG.
+    let logo_url: string | undefined = logoData[0]?.logo_url;
+    if (logo_url) {
+      try {
+        const u = new URL(logo_url);
+        u.searchParams.set("format", "png");
+        logo_url = u.toString();
+      } catch {}
+    }
 
     // New schools land at the bottom of the manually ordered list.
     const last = await prisma.schools.findFirst({
@@ -106,7 +112,6 @@ export async function POST(request: Request) {
         location,
         sort_order: (last?.sort_order ?? 0) + 1,
         status,
-        priority,
         gre,
         recommendation_count,
         non_thesis_option,
@@ -115,15 +120,7 @@ export async function POST(request: Request) {
         apply_option,
         apply_option_note,
         logo: logo_url,
-        // Every school starts with the same application checklist.
-        checklist: {
-          create: DEFAULT_CHECKLIST.map((title, index) => ({
-            title,
-            order: index,
-          })),
-        },
       },
-      include: { checklist: { orderBy: { order: "asc" } } },
     });
 
     return NextResponse.json(school);

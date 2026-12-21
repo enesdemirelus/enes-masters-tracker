@@ -7,7 +7,7 @@ import { cardStyle, ui } from "@/app/theme";
 
 /**
  * Sends a partial update to `/api/schools/[id]`, stores the returned school
- * (relations included) and reports whether it stuck. `message` is the body of
+ * and reports whether it stuck. `message` is the body of
  * the "Saved" toast.
  */
 export type PatchSchool = (

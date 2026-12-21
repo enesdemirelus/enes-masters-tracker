@@ -24,7 +24,7 @@ import {
   secondaryButtonStyle,
   ui,
 } from "./modalTheme";
-import { APPLY_OPTION_OPTIONS, PRIORITY_OPTIONS } from "@/app/theme";
+import { APPLY_OPTION_OPTIONS, STATUS_OPTIONS } from "@/app/theme";
 
 interface AddSchoolDesktopModalProps {
   opened: boolean;
@@ -33,7 +33,6 @@ interface AddSchoolDesktopModalProps {
   isMobile?: boolean;
 }
 
-const STATUS_OPTIONS = ["Applying", "Applied", "Rejected", "Accepted"];
 const GRE_OPTIONS = ["Not Required", "Optional", "Required"];
 
 function AddSchoolDesktopModal({
@@ -44,8 +43,7 @@ function AddSchoolDesktopModal({
 }: AddSchoolDesktopModalProps) {
   const [schoolName, setSchoolName] = useState("");
   const [schoolLocation, setSchoolLocation] = useState("");
-  const [schoolPriority, setSchoolPriority] = useState("OTHERS");
-  const [schoolStatus, setSchoolStatus] = useState("Applying");
+  const [schoolStatus, setSchoolStatus] = useState("APPLYING");
   const [applyOption, setApplyOption] = useState("UNDECIDED");
   const [applyOptionNote, setApplyOptionNote] = useState("");
   const [gre, setGre] = useState("Not Required");
@@ -60,8 +58,7 @@ function AddSchoolDesktopModal({
   const resetForm = () => {
     setSchoolName("");
     setSchoolLocation("");
-    setSchoolPriority("OTHERS");
-    setSchoolStatus("Applying");
+    setSchoolStatus("APPLYING");
     setApplyOption("UNDECIDED");
     setApplyOptionNote("");
     setGre("Not Required");
@@ -86,7 +83,6 @@ function AddSchoolDesktopModal({
         name: schoolName.trim(),
         location: schoolLocation.trim(),
         // Raw enum values; the API also accepts display labels.
-        priority: schoolPriority,
         status: schoolStatus,
         apply_option: applyOption,
         apply_option_note: applyOptionNote.trim(),
@@ -151,23 +147,13 @@ function AddSchoolDesktopModal({
           styles={inputStyles}
         />
         <Select
-          label="Priority"
-          placeholder="Select a priority"
-          data={PRIORITY_OPTIONS}
-          size="md"
-          radius="md"
-          value={schoolPriority}
-          onChange={(value) => setSchoolPriority(value ?? "OTHERS")}
-          styles={inputStyles}
-        />
-        <Select
           label="Status"
           placeholder="Select a status"
           data={STATUS_OPTIONS}
           size="md"
           radius="md"
           value={schoolStatus}
-          onChange={(value) => setSchoolStatus(value ?? "Applying")}
+          onChange={(value) => setSchoolStatus(value ?? "APPLYING")}
           styles={inputStyles}
         />
         <Select

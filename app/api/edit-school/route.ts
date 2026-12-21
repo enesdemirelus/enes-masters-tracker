@@ -3,7 +3,6 @@ import { prisma } from "@/prisma/client";
 import {
   ApplyOption,
   GreStatus,
-  Priority,
   Status,
 } from "@/app/generated/prisma";
 
@@ -55,8 +54,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const priority = parseEnum(Priority, body.priority);
-
     const existing = await prisma.schools.findUnique({
       where: { id },
       select: { applied_date: true, decision_date: true },
@@ -71,7 +68,6 @@ export async function POST(request: Request) {
       location: string;
       status: Status;
       removed: boolean;
-      priority?: Priority;
       gre?: GreStatus;
       recommendation_count?: number;
       non_thesis_option?: boolean;
@@ -88,12 +84,6 @@ export async function POST(request: Request) {
       // Keep the removed flag in sync with the status the user picked.
       removed: status === Status.REMOVED,
     };
-
-    // Only written when the client actually sends a valid value, so a caller
-    // that omits the field can't silently demote a MAIN school to OTHERS.
-    if (priority) {
-      schoolData.priority = priority;
-    }
 
     // The new fields are only written when the client actually sends them, so
     // clients that don't know about them yet can't clobber stored values.
@@ -138,7 +128,9 @@ export async function POST(request: Request) {
       schoolData.applied_date = now;
     }
     if (
-      (status === Status.ACCEPTED || status === Status.REJECTED) &&
+      (status === Status.ACCEPTED ||
+        status === Status.REJECTED ||
+        status === Status.WAITLISTED) &&
       !existing.decision_date
     ) {
       schoolData.decision_date = now;

@@ -1,12 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/prisma/client";
-import { ApplyOption, GreStatus, Priority } from "@/app/generated/prisma";
-import { DEFAULT_CHECKLIST } from "@/lib/defaults";
-
-const schoolInclude = {
-  checklist: { orderBy: { order: "asc" } },
-  letters: { include: { recommender: true } },
-} as const;
+import { ApplyOption, GreStatus } from "@/app/generated/prisma";
 
 function isMissingRecord(error: unknown): boolean {
   return (
@@ -55,29 +49,10 @@ export async function GET(
 
     const school = await prisma.schools.findUnique({
       where: { id },
-      include: schoolInclude,
     });
 
     if (!school) {
       return NextResponse.json({ error: "School not found" }, { status: 404 });
-    }
-
-    // Schools created before checklists existed (and any that somehow lost
-    // their items) get the default list on first open.
-    if (school.checklist.length === 0) {
-      await prisma.checklistItem.createMany({
-        data: DEFAULT_CHECKLIST.map((title, index) => ({
-          school_id: id,
-          title,
-          order: index,
-        })),
-      });
-
-      const seeded = await prisma.schools.findUnique({
-        where: { id },
-        include: schoolInclude,
-      });
-      return NextResponse.json(seeded);
     }
 
     return NextResponse.json(school);
@@ -117,22 +92,6 @@ export async function PATCH(
       }
     }
 
-    if ("application_fee" in body) {
-      const value = body.application_fee;
-      if (value === null || value === "") {
-        data.application_fee = null;
-      } else {
-        const parsed = typeof value === "number" ? value : Number(value);
-        if (!Number.isInteger(parsed) || parsed < 0) {
-          return NextResponse.json(
-            { error: "Application fee must be a non-negative whole number" },
-            { status: 400 }
-          );
-        }
-        data.application_fee = parsed;
-      }
-    }
-
     for (const field of [
       "program_url",
       "portal_url",
@@ -162,17 +121,6 @@ export async function PATCH(
         return NextResponse.json({ error: "Invalid GRE value" }, { status: 400 });
       }
       data.gre = gre;
-    }
-
-    if ("priority" in body) {
-      const priority = parseEnum(Priority, body.priority);
-      if (!priority) {
-        return NextResponse.json(
-          { error: "Invalid priority value" },
-          { status: 400 }
-        );
-      }
-      data.priority = priority;
     }
 
     if ("apply_option" in body) {
@@ -220,7 +168,6 @@ export async function PATCH(
     const school = await prisma.schools.update({
       where: { id },
       data,
-      include: schoolInclude,
     });
 
     return NextResponse.json(school);

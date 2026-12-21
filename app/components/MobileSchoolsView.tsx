@@ -1,23 +1,79 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { ActionIcon, Group, Stack } from "@mantine/core";
 import { IconEdit } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import EditSchoolDesktopModal from "../modals/EditSchoolDesktopModal";
+import SchoolLogo from "./SchoolLogo";
 import {
   ApplyOptionBadge,
-  checklistProgress,
   DeadlineChip,
   GrayBadge,
-  PriorityBadge,
   ProgramMarks,
-  ProgressMeter,
   StatusBadge,
   type SchoolRow,
 } from "./school-list";
 import { cardStyle, formatDate, ui } from "../theme";
+import { groupByBatch, isSubmitted, type Batch } from "@/lib/batches";
+
+/** One batch's slice of the (already sorted) active list. */
+export interface BatchSection {
+  key: string;
+  /** null for the trailing "No deadline" group. */
+  batch: Batch | null;
+  items: SchoolRow[];
+  submitted: number;
+}
+
+/**
+ * Splits a sorted list into batch sections, keeping the incoming order inside
+ * each. Empty batches are dropped, so a search never leaves a bare heading.
+ */
+export function batchSections(schools: SchoolRow[]): BatchSection[] {
+  const { groups, unscheduled } = groupByBatch(schools);
+  const sections: BatchSection[] = groups
+    .filter((group) => group.items.length > 0)
+    .map((group) => ({ key: `batch-${group.batch.id}`, ...group }));
+  if (unscheduled.length > 0) {
+    sections.push({
+      key: "no-deadline",
+      batch: null,
+      items: unscheduled,
+      submitted: unscheduled.filter((school) => isSubmitted(school.status)).length,
+    });
+  }
+  return sections;
+}
+
+/** "● Batch 1 · Nov – Dec 2026   11 of 11 submitted" */
+export function BatchHeading({ section }: { section: BatchSection }) {
+  const { batch, items, submitted } = section;
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        fontSize: 13,
+        flexWrap: "wrap",
+      }}
+    >
+      <span
+        className="batch-dot"
+        style={{ "--batch": batch?.color ?? ui.muted } as CSSProperties}
+      />
+      <span style={{ fontWeight: 600, color: batch?.color ?? ui.body }}>
+        {batch?.label ?? "No deadline"}
+      </span>
+      {batch && <span style={{ color: ui.body }}>· {batch.range}</span>}
+      <span style={{ color: ui.muted, fontSize: 12, marginLeft: 4 }}>
+        {submitted} of {items.length} submitted
+      </span>
+    </div>
+  );
+}
 
 interface MobileSchoolsViewProps {
   /** Already filtered and sorted by the page — this view only paints. */
@@ -40,8 +96,6 @@ export default function MobileSchoolsView({
   const [editTarget, setEditTarget] = useState<SchoolRow | null>(null);
 
   const renderCard = (school: SchoolRow, isRemoved: boolean) => {
-    const progress = checklistProgress(school);
-    const isMain = !isRemoved && school.priority === "MAIN";
     const note = school.apply_option_note?.trim();
 
     return (
@@ -60,18 +114,16 @@ export default function MobileSchoolsView({
           padding: 16,
           cursor: "pointer",
           opacity: isRemoved ? 0.6 : 1,
-          // Mirrors the desktop table's flagship accent. The non-flagship value
-          // is spelled out because `cardStyle` only carries the `border`
-          // shorthand: reading `borderLeft` off it yields undefined, which React
-          // applies as a removeProperty and leaves the card missing its left
-          // border entirely.
-          borderLeft: isMain
-            ? `3px solid ${ui.ink}`
-            : `1px solid ${ui.border}`,
         }}
       >
         <Stack gap={10}>
-          <Group justify="space-between" align="flex-start" wrap="nowrap">
+          <Group
+            justify="space-between"
+            align="flex-start"
+            wrap="nowrap"
+            gap={12}
+          >
+            <SchoolLogo school={school} size={32} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
@@ -106,7 +158,6 @@ export default function MobileSchoolsView({
           </Group>
 
           <Group gap={6}>
-            <PriorityBadge priority={school.priority} />
             <StatusBadge status={school.status} />
             <ApplyOptionBadge option={school.apply_option} />
             {school.duration && <GrayBadge>{school.duration}</GrayBadge>}
@@ -129,32 +180,9 @@ export default function MobileSchoolsView({
               <span style={{ fontSize: 12, color: ui.body }}>
                 {formatDate(school.deadline)}
               </span>
-              <DeadlineChip
-                deadline={school.deadline}
-                status={school.status}
-              />
+              <DeadlineChip deadline={school.deadline} status={school.status} />
             </Group>
           )}
-
-          <Group gap={10} wrap="nowrap" align="center">
-            <div style={{ flex: 1 }}>
-              <ProgressMeter
-                ratio={progress.ratio}
-                complete={progress.complete}
-                width="100%"
-              />
-            </div>
-            <span
-              style={{
-                flexShrink: 0,
-                fontSize: 12,
-                fontWeight: 600,
-                color: progress.complete ? ui.success : ui.body,
-              }}
-            >
-              {progress.done}/{progress.total}
-            </span>
-          </Group>
         </Stack>
       </div>
     );
@@ -171,7 +199,6 @@ export default function MobileSchoolsView({
           schoolIdProp={editTarget.id}
           schoolNameProp={editTarget.name}
           schoolLocationProp={editTarget.location}
-          schoolPriorityProp={editTarget.priority}
           schoolStatusProp={editTarget.status}
           schoolApplyOptionProp={editTarget.apply_option}
           schoolApplyOptionNoteProp={editTarget.apply_option_note}
@@ -185,7 +212,14 @@ export default function MobileSchoolsView({
       )}
 
       <Stack gap={12}>
-        {activeSchools.map((school) => renderCard(school, false))}
+        {batchSections(activeSchools).map((section, index) => (
+          <Stack key={section.key} gap={10} mt={index > 0 ? 8 : 0}>
+            <div style={{ padding: "0 2px" }}>
+              <BatchHeading section={section} />
+            </div>
+            {section.items.map((school) => renderCard(school, false))}
+          </Stack>
+        ))}
 
         {activeSchools.length === 0 && removedSchools.length === 0 && (
           <div

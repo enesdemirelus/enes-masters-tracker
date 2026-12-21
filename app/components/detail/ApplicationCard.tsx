@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Anchor, Group, NumberInput, Stack, Text, TextInput } from "@mantine/core";
+import { Anchor, Group, Stack, Text, TextInput } from "@mantine/core";
 import { inputStyles, ui, type SchoolFull } from "@/app/theme";
-import { DetailCard, DetailRow, type PatchSchool } from "./DetailCard";
+import { DetailCard, type PatchSchool } from "./DetailCard";
 
 /** Bare domains typed without a scheme still have to open as absolute links. */
 function toHref(url: string): string {
@@ -81,58 +81,9 @@ export default function ApplicationCard({
   school: SchoolFull;
   onPatch: PatchSchool;
 }) {
-  const storedFee = school.application_fee;
-  const [fee, setFee] = useState<number | string>(storedFee ?? "");
-
-  useEffect(() => {
-    setFee(storedFee ?? "");
-  }, [storedFee]);
-
-  const commitFee = () => {
-    const raw = typeof fee === "string" ? fee.trim() : fee;
-    if (raw === "" || raw === null) {
-      if (storedFee === null) {
-        return;
-      }
-      onPatch({ application_fee: null }, "Application fee cleared.");
-      return;
-    }
-
-    const parsed = typeof raw === "number" ? raw : Number(raw);
-    if (!Number.isInteger(parsed) || parsed < 0 || parsed === storedFee) {
-      return;
-    }
-    onPatch({ application_fee: parsed }, "Application fee updated.");
-  };
-
   return (
     <DetailCard title="Application">
       <Stack gap={12}>
-        <DetailRow
-          label="Application fee"
-          value={
-            <NumberInput
-              size="sm"
-              radius="md"
-              prefix="$"
-              min={0}
-              hideControls
-              allowNegative={false}
-              allowDecimal={false}
-              placeholder="—"
-              value={fee}
-              onChange={setFee}
-              onBlur={commitFee}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.currentTarget.blur();
-                }
-              }}
-              styles={inputStyles}
-              style={{ width: 110 }}
-            />
-          }
-        />
         <UrlField
           label="Program website"
           placeholder="https://…"

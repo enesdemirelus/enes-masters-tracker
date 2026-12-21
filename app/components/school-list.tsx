@@ -11,33 +11,27 @@ import { Badge, Tooltip } from "@mantine/core";
 import { BoolMark } from "./detail/DetailCard";
 import {
   APPLY_OPTION_LABELS,
-  DEFAULT_CHECKLIST,
   deadlineColorHex,
   deadlineInfo,
-  PRIORITY_LABELS,
+  STATUS_LABELS,
   toDisplay,
   ui,
   type ApplyOption,
   type SchoolFull,
-  type SchoolPriority,
+  type SchoolStatus,
 } from "@/app/theme";
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
 /* -------------------------------------------------------------------------- */
 
-/**
- * What `/api/get-school` hands back: every scalar column plus the thin
- * checklist slice the progress meters are built from.
- */
-export interface SchoolRow
-  extends Pick<
+/** What `/api/get-school` hands back: every scalar column. */
+export type SchoolRow = Pick<
     SchoolFull,
     | "id"
     | "name"
     | "location"
     | "status"
-    | "priority"
     | "apply_option"
     | "apply_option_note"
     | "logo"
@@ -52,40 +46,7 @@ export interface SchoolRow
     | "deadline"
     | "applied_date"
     | "decision_date"
-  > {
-  checklist: Array<{ done: boolean }>;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Checklist progress                                                         */
-/* -------------------------------------------------------------------------- */
-
-export interface ChecklistProgress {
-  done: number;
-  total: number;
-  /** 0–1. */
-  ratio: number;
-  complete: boolean;
-}
-
-/**
- * A school only gets its checklist rows the first time its detail page is
- * opened, so an empty relation means "none of the default items are done"
- * rather than "nothing to do" — hence the fallback total.
- */
-export function checklistProgress(school: {
-  checklist?: Array<{ done: boolean }> | null;
-}): ChecklistProgress {
-  const items = school.checklist ?? [];
-  const total = items.length || DEFAULT_CHECKLIST.length;
-  const done = items.filter((item) => item.done).length;
-  return {
-    done,
-    total,
-    ratio: total === 0 ? 0 : done / total,
-    complete: total > 0 && done >= total,
-  };
-}
+  >;
 
 /* -------------------------------------------------------------------------- */
 /* Presentational bits                                                        */
@@ -168,60 +129,17 @@ const badgeLabelStyles = {
   label: { fontWeight: 500, textTransform: "none" as const },
 };
 
-/** Every badge is flat gray except the two allowed status exceptions. */
+/**
+ * Status chip: soft tint + coloured dot. "Applying" (not submitted yet) is a
+ * neutral chip with a hollow dot, so submitted schools stand apart at a glance.
+ * Colours live in `.status-pill` in globals.css.
+ */
 export function StatusBadge({ status }: { status: string }) {
-  if (status === "ACCEPTED") {
-    return (
-      <Badge
-        variant="filled"
-        color="dark"
-        size="sm"
-        radius={4}
-        styles={badgeLabelStyles}
-        // The one solid badge in the app, so it has to stay the loudest chip on
-        // the row in both schemes. Mantine's own `dark` fill only gets darker in
-        // dark mode and would sink into the card; `emphasis` inverts instead.
-        style={
-          {
-            "--badge-bg": ui.emphasis,
-            "--badge-color": ui.onEmphasis,
-          } as CSSProperties
-        }
-      >
-        {toDisplay(status)}
-      </Badge>
-    );
-  }
-  if (status === "REJECTED") {
-    return (
-      <Badge
-        variant="outline"
-        color="red"
-        size="sm"
-        radius={4}
-        styles={badgeLabelStyles}
-        style={
-          {
-            "--badge-bg": "transparent",
-            "--badge-color": ui.danger,
-            "--badge-bd": `1px solid ${ui.danger}`,
-          } as CSSProperties
-        }
-      >
-        {toDisplay(status)}
-      </Badge>
-    );
-  }
+  const label = STATUS_LABELS[status as SchoolStatus] ?? toDisplay(status);
   return (
-    <Badge
-      variant="light"
-      color="gray"
-      size="sm"
-      radius={4}
-      styles={badgeLabelStyles}
-    >
-      {toDisplay(status)}
-    </Badge>
+    <span className="status-pill" data-status={status}>
+      {label}
+    </span>
   );
 }
 
@@ -236,52 +154,6 @@ export function GrayBadge({ children }: { children: React.ReactNode }) {
       styles={badgeLabelStyles}
     >
       {children}
-    </Badge>
-  );
-}
-
-/**
- * Main vs Others.
- *
- * "Main" is the only thing on a school row that should pull the eye before the
- * name does, so it gets an ink outline; "Others" stays in the same quiet gray
- * as every other metadata badge and reads as background noise.
- */
-export function PriorityBadge({ priority }: { priority: string }) {
-  const label =
-    PRIORITY_LABELS[priority as SchoolPriority] ?? toDisplay(priority);
-
-  if (priority === "MAIN") {
-    return (
-      <Badge
-        variant="outline"
-        color="dark"
-        size="sm"
-        radius={4}
-        styles={{ label: { fontWeight: 600, textTransform: "none" } }}
-        style={
-          {
-            "--badge-bg": "transparent",
-            "--badge-color": ui.ink,
-            "--badge-bd": `1px solid ${ui.ink}`,
-          } as CSSProperties
-        }
-      >
-        {label}
-      </Badge>
-    );
-  }
-
-  return (
-    <Badge
-      variant="light"
-      color="gray"
-      size="sm"
-      radius={4}
-      styles={badgeLabelStyles}
-      style={{ "--badge-color": ui.muted } as CSSProperties}
-    >
-      {label}
     </Badge>
   );
 }
@@ -402,9 +274,7 @@ export function ProgramMarks({
 /* -------------------------------------------------------------------------- */
 
 /** "custom" is Enes's own drag-set ranking (`sort_order`), and the default. */
-export type SortKey = "custom" | "priority" | "deadline" | "name";
-
-const PRIORITY_ORDER: Record<string, number> = { MAIN: 1, OTHERS: 2 };
+export type SortKey = "custom" | "deadline" | "name";
 
 /**
  * Comparator for the school lists. Deadlines are ISO strings, so a plain
@@ -441,7 +311,5 @@ export function compareSchools(
     return byDate !== 0 ? byDate : a.name.localeCompare(b.name);
   }
 
-  const byPriority =
-    (PRIORITY_ORDER[a.priority] ?? 99) - (PRIORITY_ORDER[b.priority] ?? 99);
-  return byPriority !== 0 ? byPriority : a.name.localeCompare(b.name);
+  return a.name.localeCompare(b.name);
 }
