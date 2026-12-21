@@ -132,26 +132,6 @@ function StatCard({
   );
 }
 
-function MissingTag({ children }: { children: React.ReactNode }) {
-  return (
-    <span
-      style={{
-        flexShrink: 0,
-        fontSize: 11,
-        fontWeight: 500,
-        color: ui.muted,
-        border: `1px solid ${ui.border}`,
-        borderRadius: 4,
-        padding: "1px 6px",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
-
 /* -------------------------------------------------------------------------- */
 /* Page                                                                       */
 /* -------------------------------------------------------------------------- */
@@ -214,15 +194,6 @@ export default function DashboardPage() {
     .filter((school) => DECIDED.has(school.status))
     .sort((a, b) => (b.decision_date ?? "").localeCompare(a.decision_date ?? ""))
     .slice(0, 6);
-
-  /* Missing details — open applications without a deadline. */
-  const missing = active.filter(
-    (school) =>
-      (school.status === "APPLYING" || school.status === "APPLIED") &&
-      !school.deadline
-  );
-  const missingRows = missing.slice(0, 5);
-  const hiddenMissing = missing.length - missingRows.length;
 
   const today = new Date().toLocaleDateString("en-US", {
     weekday: "long",
@@ -538,31 +509,6 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Missing details ------------------------------------------ */}
-            <div>
-              <div style={cardPadStyle}>
-                <CardTitle>Missing details</CardTitle>
-                <div style={{ marginTop: 8 }}>
-                  {missingRows.length === 0 ? (
-                    <div style={emptyTextStyle}>
-                      Every open application has a deadline
-                    </div>
-                  ) : (
-                    missingRows.map((school, index) => (
-                      <div key={school.id} style={rowStyle(index)}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <SchoolLink id={school.id} name={school.name} />
-                        </div>
-                        <MissingTag>no deadline</MissingTag>
-                      </div>
-                    ))
-                  )}
-                </div>
-                {hiddenMissing > 0 && (
-                  <CardFooter href="/schools">+{hiddenMissing} more →</CardFooter>
-                )}
-              </div>
-            </div>
           </>
         )}
       </div>

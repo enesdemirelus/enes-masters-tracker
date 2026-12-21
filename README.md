@@ -25,6 +25,7 @@ Create a `.env` file with:
 
 - `DATABASE_URL` — SQLite file, e.g. `file:../data/tracker.db` (relative to `prisma/`)
 - `LOGO_DEV_API_KEY` — API key for [logo.dev](https://logo.dev), used to fetch school logos
+- `TAVILY_API_KEY` — [Tavily](https://tavily.com) key for the Discover page (school research)
 
 ## Running locally
 

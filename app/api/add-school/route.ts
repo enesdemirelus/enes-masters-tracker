@@ -71,33 +71,48 @@ export async function POST(request: Request) {
     const professional_masters = data.professional_masters === true;
     const duration = typeof data.duration === "string" ? data.duration : "";
 
-    const apiKey = process.env.LOGO_DEV_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: "Missing API key" }, { status: 500 });
-    }
-
-    const logoUrl = `https://api.logo.dev/search?q=${encodeURIComponent(name)}`;
-    const logoResponse = await fetch(logoUrl, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-
-    if (!logoResponse.ok) {
-      return NextResponse.json(
-        { error: `Logo API error: ${logoResponse.status}` },
-        { status: logoResponse.status }
-      );
-    }
-
-    const logoData = await logoResponse.json();
-    // logo.dev's default JPEG flattens transparent marks onto white (some come
-    // out blank), so always ask for PNG.
-    let logo_url: string | undefined = logoData[0]?.logo_url;
-    if (logo_url) {
+    // A caller (e.g. Discover) may pass a logo.dev image URL it already
+    // resolved from the school's domain; otherwise look one up by name.
+    let logo_url: string | undefined;
+    if (typeof data.logo === "string" && data.logo) {
       try {
-        const u = new URL(logo_url);
-        u.searchParams.set("format", "png");
-        logo_url = u.toString();
+        const u = new URL(data.logo);
+        if (u.protocol === "https:" && u.hostname === "img.logo.dev") {
+          u.searchParams.set("format", "png");
+          logo_url = u.toString();
+        }
       } catch {}
+    }
+
+    if (!logo_url) {
+      const apiKey = process.env.LOGO_DEV_API_KEY;
+      if (!apiKey) {
+        return NextResponse.json({ error: "Missing API key" }, { status: 500 });
+      }
+
+      const logoResponse = await fetch(
+        `https://api.logo.dev/search?q=${encodeURIComponent(name)}`,
+        { headers: { Authorization: `Bearer ${apiKey}` } }
+      );
+
+      if (!logoResponse.ok) {
+        return NextResponse.json(
+          { error: `Logo API error: ${logoResponse.status}` },
+          { status: logoResponse.status }
+        );
+      }
+
+      const logoData = await logoResponse.json();
+      // logo.dev's default JPEG flattens transparent marks onto white (some
+      // come out blank), so always ask for PNG.
+      logo_url = logoData[0]?.logo_url;
+      if (logo_url) {
+        try {
+          const u = new URL(logo_url);
+          u.searchParams.set("format", "png");
+          logo_url = u.toString();
+        } catch {}
+      }
     }
 
     // New schools land at the bottom of the manually ordered list.

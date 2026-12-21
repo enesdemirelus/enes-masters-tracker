@@ -23,6 +23,7 @@ import {
   IconLayoutDashboard,
   IconMenu2,
   IconMoon,
+  IconSparkles,
   IconSun,
 } from "@tabler/icons-react";
 import { useIsMobile } from "@/lib/use-mobile";
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Dashboard", Icon: IconLayoutDashboard },
   { href: "/schools", label: "Schools", Icon: IconBuildingBank },
   { href: "/deadlines", label: "Deadlines", Icon: IconCalendarDue },
+  { href: "/discover", label: "Discover", Icon: IconSparkles },
 ] as const;
 
 /**
