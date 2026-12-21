@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ActionIcon,
   Button,
@@ -21,11 +21,13 @@ import {
   IconDeviceDesktop,
   IconDownload,
   IconLayoutDashboard,
+  IconLogout,
   IconMenu2,
   IconMoon,
   IconSparkles,
   IconSun,
 } from "@tabler/icons-react";
+import { authClient } from "@/lib/auth-client";
 import { useIsMobile } from "@/lib/use-mobile";
 import {
   errorMessage,
@@ -198,12 +200,110 @@ function ColorSchemeToggle() {
   );
 }
 
+/** Signed-in user + sign out (Better Auth session). */
+function AccountRow() {
+  const { data } = authClient.useSession();
+  const router = useRouter();
+  const user = data?.user;
+  if (!user) return null;
+  const name = user.name || user.email;
+  const initial = (name || "?").charAt(0).toUpperCase();
+  const signOut = async () => {
+    await authClient.signOut();
+    router.replace("/login");
+    router.refresh();
+  };
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "8px 4px 2px",
+        borderTop: `1px solid ${ui.border}`,
+        marginTop: 4,
+      }}
+    >
+      {user.image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={user.image}
+          alt=""
+          width={28}
+          height={28}
+          referrerPolicy="no-referrer"
+          style={{ borderRadius: "50%", flexShrink: 0 }}
+        />
+      ) : (
+        <div
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: "50%",
+            flexShrink: 0,
+            background: ui.subtle,
+            border: `1px solid ${ui.border}`,
+            color: ui.body,
+            fontSize: 12,
+            fontWeight: 600,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {initial}
+        </div>
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div
+          style={{
+            fontSize: 13,
+            fontWeight: 600,
+            color: ui.ink,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          {name}
+        </div>
+        {name !== user.email && (
+          <div
+            style={{
+              fontSize: 11,
+              color: ui.muted,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
+            {user.email}
+          </div>
+        )}
+      </div>
+      <ActionIcon
+          onClick={signOut}
+          variant="subtle"
+          size="md"
+          radius={6}
+          aria-label="Sign out"
+          title="Sign out"
+          style={{ color: ui.muted }}
+        >
+          <IconLogout size={16} stroke={1.5} />
+        </ActionIcon>
+    </div>
+  );
+}
+
 /** Pinned block at the bottom of both the sidebar and the mobile drawer. */
 function ShellFooter({ onExported }: { onExported?: () => void }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <ColorSchemeToggle />
       <ExportButton onDone={onExported} />
+      <AccountRow />
     </div>
   );
 }
@@ -225,6 +325,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     margin: "0 auto",
     padding: isMobile ? 16 : 32,
   };
+
+  // The login page is full-screen, outside the app chrome.
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
 
   // Breakpoint is unknown on the very first client render — hold the page back
   // rather than flashing the desktop shell on a phone.

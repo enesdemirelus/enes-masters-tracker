@@ -9,7 +9,7 @@ dates (deadline, applied, decision), fee and portal links, and free-form notes.
 **Deadlines** rolls every program up into overdue / next 7 days / later / done,
 **Recommenders** tracks who is writing which letter and how far along it is, and
 **Compare** puts up to four programs side by side. "Export data" in the sidebar
-downloads the whole tracker as JSON. Single user, no auth; desktop sidebar
+downloads the whole tracker as JSON. Single user, behind a Better Auth sign-in; desktop sidebar
 collapses to a drawer below 768px.
 
 ## Stack
@@ -26,6 +26,7 @@ Create a `.env` file with:
 - `DATABASE_URL` — SQLite file, e.g. `file:../data/tracker.db` (relative to `prisma/`)
 - `LOGO_DEV_API_KEY` — API key for [logo.dev](https://logo.dev), used to fetch school logos
 - `TAVILY_API_KEY` — [Tavily](https://tavily.com) key for the Discover page (school research)
+- `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` — sign-in via [Better Auth](https://better-auth.com) (sign-up disabled; add accounts with `npm run user:add -- you@example.com "Name"`); optional `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` for Google sign-in
 
 ## Running locally
 

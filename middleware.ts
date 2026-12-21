@@ -1,30 +1,55 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { auth } from "@/lib/auth";
 
-// Block cross-site writes: another site open in the browser must not be able to
-// POST/PATCH/DELETE to the tracker (there is no login; Tailscale is the boundary).
-export function middleware(req: NextRequest) {
-  if (req.method === "GET" || req.method === "HEAD") return NextResponse.next();
+/** Reachable without a session: the login page and Better Auth's own endpoints. */
+const isPublic = (path: string) => path === "/login" || path.startsWith("/api/auth/");
 
+function crossSiteBlocked(req: NextRequest): boolean {
+  if (req.method === "GET" || req.method === "HEAD") return false;
   const site = req.headers.get("sec-fetch-site");
-  if (site) {
-    return site === "same-origin" || site === "none"
-      ? NextResponse.next()
-      : NextResponse.json({ error: "Cross-site request blocked" }, { status: 403 });
-  }
-
+  if (site) return site !== "same-origin" && site !== "none";
   // Older browsers / plain-http origins may omit Sec-Fetch-Site: fall back to Origin.
   const origin = req.headers.get("origin");
-  if (origin) {
-    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-    let originHost = "";
-    try {
-      originHost = new URL(origin).host;
-    } catch {}
-    if (originHost !== host) {
-      return NextResponse.json({ error: "Cross-site request blocked" }, { status: 403 });
+  if (!origin) return false;
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * 1. Block cross-site writes to the API (CSRF).
+ * 2. Require a valid Better Auth session (checked against the DB, Node runtime)
+ *    everywhere except /login and /api/auth/*: pages redirect to /login, API
+ *    calls get 401. Sign-up is disabled, so only users created with
+ *    `npm run user:add` can sign in.
+ */
+export default async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const isApi = pathname.startsWith("/api/");
+
+  if (isApi && crossSiteBlocked(req)) {
+    return NextResponse.json({ error: "Cross-site request blocked" }, { status: 403 });
+  }
+
+  const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
+
+  if (pathname === "/login" && session) {
+    return NextResponse.redirect(new URL("/", req.url));
+  }
+  if (!session && !isPublic(pathname)) {
+    if (isApi) {
+      return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     }
+    return NextResponse.redirect(new URL("/login", req.url));
   }
   return NextResponse.next();
 }
 
-export const config = { matcher: "/api/:path*" };
+export const config = {
+  runtime: "nodejs",
+  // Everything except Next's static assets and the favicon.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};
