@@ -46,6 +46,7 @@ export type SchoolRow = Pick<
     | "deadline"
     | "applied_date"
     | "decision_date"
+    | "offer_deadline"
   >;
 
 /* -------------------------------------------------------------------------- */

@@ -9,7 +9,7 @@
     "start": "next start -H ${TRACKER_HOST:-127.0.0.1} -p ${TRACKER_PORT:-${PORT:-3000}}",
     "db:migrate": "prisma migrate deploy",
     "db:import": "node scripts/import-supabase.cjs",
-    "db:backup": "mkdir -p backups && sqlite3 data/tracker.db \".backup backups/tracker-$(date +%Y%m%d-%H%M%S).db\"",
+    "db:backup": "mkdir -p backups && TS=$(date +%Y%m%d-%H%M%S) && sqlite3 data/tracker.db \".backup backups/tracker-$TS.db\" && { [ ! -d data/uploads ] || cp -R data/uploads backups/uploads-$TS; }",
     "postinstall": "prisma generate",
     "user:add": "node scripts/users.mjs add",
     "user:list": "node scripts/users.mjs list",

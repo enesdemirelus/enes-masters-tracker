@@ -79,6 +79,7 @@ export async function PATCH(
       "deadline",
       "applied_date",
       "decision_date",
+      "offer_deadline",
     ] as const) {
       if (field in body) {
         const parsed = parseDate(body[field]);

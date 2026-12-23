@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Group, Stack, Text } from "@mantine/core";
 import { DeadlineChip } from "@/app/components/school-list";
 import {
+  OFFER_PENDING,
   dateInputStyle,
   deadlineInfo,
   fromDateInputValue,
@@ -76,7 +77,7 @@ export default function KeyDatesCard({
   const countdown = deadlineInfo(school.deadline, school.status);
 
   const commit = (
-    field: "deadline" | "applied_date" | "decision_date",
+    field: "deadline" | "applied_date" | "decision_date" | "offer_deadline",
     label: string,
     next: string
   ) => {
@@ -124,6 +125,32 @@ export default function KeyDatesCard({
             />
           }
         />
+        {/* Only an accepted school has an offer to answer; a stored date
+            stays visible if the status later changes. */}
+        {school.status === "ACCEPTED" || school.offer_deadline ? (
+          <>
+            <DetailRow
+              label="Offer deadline"
+              value={
+                <EditableDate
+                  ariaLabel="Offer deadline"
+                  value={toDateInputValue(school.offer_deadline)}
+                  onCommit={(next) => commit("offer_deadline", "Offer deadline", next)}
+                />
+              }
+            />
+            {school.status === "ACCEPTED" && school.offer_deadline ? (
+              <Group justify="flex-end" mt={-4} mb={2}>
+                <DeadlineChip deadline={school.offer_deadline} status={OFFER_PENDING} />
+              </Group>
+            ) : null}
+            {school.status === "ACCEPTED" && !school.offer_deadline ? (
+              <Text size="xs" c={ui.muted} ta="right" mt={-2}>
+                Last day to accept or decline the offer.
+              </Text>
+            ) : null}
+          </>
+        ) : null}
       </Stack>
       {!school.deadline ? (
         <Text size="xs" c={ui.muted} mt={8}>

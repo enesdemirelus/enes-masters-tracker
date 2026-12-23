@@ -34,6 +34,22 @@ model Schools {
   portal_url      String?   @default("")
   applied_date    DateTime?
   decision_date   DateTime?
+  /// Last day to accept or decline an offer (accepted schools).
+  offer_deadline  DateTime?
+
+  documents Document[]
+}
+
+/// Uploaded PDF (e.g. acceptance letter). The file lives at <UPLOAD_DIR>/<id>.pdf.
+model Document {
+  id         String   @id @default(cuid())
+  school_id  String
+  school     Schools  @relation(fields: [school_id], references: [id], onDelete: Cascade)
+  filename   String
+  size       Int
+  created_at DateTime @default(now())
+
+  @@index([school_id])
 }
 
 

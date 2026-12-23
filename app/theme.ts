@@ -438,6 +438,20 @@ export function deadlineInfo(
   return { label: `due in ${days}d`, color: "gray", days, countdown: true };
 }
 
+/**
+ * Pseudo-status for offer-reply countdowns: not terminal, so `deadlineInfo`
+ * and `DeadlineChip` count down to the offer deadline like an open deadline.
+ */
+export const OFFER_PENDING = "OFFER_PENDING";
+
+/** Accepted school with an offer deadline still to answer. */
+export function offerPending(school: {
+  status: string;
+  offer_deadline?: string | null;
+}): boolean {
+  return school.status === "ACCEPTED" && Boolean(school.offer_deadline);
+}
+
 /** Maps a {@link DeadlineInfo} tone onto a colour token. */
 export function deadlineColorHex(color: DeadlineInfo["color"]): string {
   if (color === "red") return ui.danger;
@@ -546,4 +560,5 @@ export interface SchoolFull {
   portal_url: string | null;
   applied_date: string | null;
   decision_date: string | null;
+  offer_deadline: string | null;
 }

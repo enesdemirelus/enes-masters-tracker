@@ -20,6 +20,8 @@ import {
   statusColor,
   ui,
   type SchoolFull,
+  OFFER_PENDING,
+  offerPending,
 } from "./theme";
 
 /* -------------------------------------------------------------------------- */
@@ -35,6 +37,7 @@ type DashboardSchool = Pick<
   | "removed"
   | "deadline"
   | "decision_date"
+  | "offer_deadline"
 >;
 
 const DECIDED = new Set(["ACCEPTED", "WAITLISTED", "REJECTED"]);
@@ -184,9 +187,16 @@ export default function DashboardPage() {
   }));
 
   /* Up next — only schools still being worked on can have an urgent deadline. */
-  const upcoming = active
-    .filter((school) => school.deadline && school.status === "APPLYING")
-    .sort((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? ""))
+  /* Application deadlines plus offer replies owed to accepted schools. */
+  const upcoming = [
+    ...active
+      .filter((school) => school.deadline && school.status === "APPLYING")
+      .map((school) => ({ school, date: school.deadline as string, offer: false })),
+    ...active
+      .filter(offerPending)
+      .map((school) => ({ school, date: school.offer_deadline as string, offer: true })),
+  ]
+    .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 6);
 
   /* Decisions — newest first; undated decisions sink to the bottom. */
@@ -466,17 +476,20 @@ export default function DashboardPage() {
                   {upcoming.length === 0 ? (
                     <div style={emptyTextStyle}>No upcoming deadlines</div>
                   ) : (
-                    upcoming.map((school, index) => (
-                      <div key={school.id} style={rowStyle(index)}>
+                    upcoming.map(({ school, date, offer }, index) => (
+                      <div key={`${school.id}-${offer}`} style={rowStyle(index)}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <SchoolLink id={school.id} name={school.name} />
+                          {offer ? (
+                            <div style={{ fontSize: 11, color: ui.success }}>
+                              Reply to offer
+                            </div>
+                          ) : null}
                         </div>
-                        <div style={metaTextStyle}>
-                          {formatDate(school.deadline)}
-                        </div>
+                        <div style={metaTextStyle}>{formatDate(date)}</div>
                         <DeadlineChip
-                          deadline={school.deadline}
-                          status={school.status}
+                          deadline={date}
+                          status={offer ? OFFER_PENDING : school.status}
                         />
                       </div>
                     ))

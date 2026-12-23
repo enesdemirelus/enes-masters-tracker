@@ -11,8 +11,10 @@ import {
 import { SchoolLogo } from "../components/SchoolLogo";
 import { DeadlineTimeline } from "../components/deadline-timeline";
 import {
+  OFFER_PENDING,
   cardStyle,
   deadlineInfo,
+  offerPending,
   formatDate,
   notifyError,
   pageTitleStyle,
@@ -133,6 +135,11 @@ export default function DeadlinesPage() {
 
   const active = schools.filter((school) => !school.removed);
 
+  // Accepted offers still waiting on a yes/no, soonest reply first.
+  const offers = active
+    .filter(offerPending)
+    .sort((a, b) => (a.offer_deadline ?? "").localeCompare(b.offer_deadline ?? ""));
+
   const overdue: SchoolRow[] = [];
   const thisWeek: SchoolRow[] = [];
   const later: SchoolRow[] = [];
@@ -187,6 +194,8 @@ export default function DeadlinesPage() {
         </Title>
         <div style={{ color: ui.muted, fontSize: 13, marginTop: 4 }}>
           {[
+            offers.length > 0 &&
+              `${offers.length} offer${offers.length === 1 ? "" : "s"} to answer`,
             overdue.length > 0 && `${overdue.length} overdue`,
             `${thisWeek.length} due this week`,
             `${later.length} later`,
@@ -215,6 +224,18 @@ export default function DeadlinesPage() {
       ) : (
         <>
           <DeadlineTimeline schools={active} />
+
+          <Section label="Offer replies" count={offers.length}>
+            {offers.map((school, index) => (
+              <Row key={school.id} index={index} school={school}>
+                <span style={dateStyle}>
+                  reply by {formatDate(school.offer_deadline)}
+                </span>
+                <DeadlineChip deadline={school.offer_deadline} status={OFFER_PENDING} />
+                <StatusBadge status={school.status} />
+              </Row>
+            ))}
+          </Section>
 
           <Section label="Overdue" count={overdue.length}>
             {overdue.map(scheduledRow)}

@@ -8,6 +8,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { useIsMobile } from "@/lib/use-mobile";
 import EditSchoolDesktopModal from "@/app/modals/EditSchoolDesktopModal";
 import ApplicationCard from "@/app/components/detail/ApplicationCard";
+import DocumentsCard from "@/app/components/detail/DocumentsCard";
 import KeyDatesCard from "@/app/components/detail/KeyDatesCard";
 import NotesCard from "@/app/components/detail/NotesCard";
 import ProgramDetailsCard from "@/app/components/detail/ProgramDetailsCard";
@@ -167,6 +168,7 @@ export default function SchoolDetailPage() {
         onSchoolChange={setSchool}
         onRefresh={refreshSchool}
       />
+      <DocumentsCard schoolId={school.id} />
       <NotesCard school={school} onPatch={patchSchool} />
     </Stack>
   );

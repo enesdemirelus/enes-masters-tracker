@@ -57,6 +57,8 @@ import {
   SCHOOL_STATUSES,
   STATUS_LABELS,
   ui,
+  OFFER_PENDING,
+  offerPending,
 } from "../theme";
 
 /** "custom" first and default: it is Enes's own ranking from the spreadsheet. */
@@ -758,6 +760,26 @@ export default function SchoolsPage() {
           gap: 8,
         }}
       >
+        {offerPending(school) ? (
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 11, color: ui.muted, marginBottom: 2 }}>
+              Reply to offer by
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 13,
+                color: ui.ink,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {formatDate(school.offer_deadline)}
+              <DeadlineChip deadline={school.offer_deadline} status={OFFER_PENDING} />
+            </div>
+          </div>
+        ) : (
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, color: ui.muted, marginBottom: 2 }}>
             Deadline
@@ -778,6 +800,7 @@ export default function SchoolsPage() {
             )}
           </div>
         </div>
+        )}
         <StatusBadge status={school.status} />
       </div>
     </div>

@@ -15,7 +15,7 @@ import {
   StatusBadge,
   type SchoolRow,
 } from "./school-list";
-import { cardStyle, formatDate, ui } from "../theme";
+import { OFFER_PENDING, cardStyle, formatDate, offerPending, ui } from "../theme";
 import { groupByBatch, isSubmitted, type Batch } from "@/lib/batches";
 
 /** One batch's slice of the (already sorted) active list. */
@@ -175,14 +175,21 @@ export default function MobileSchoolsView({
             </div>
           )}
 
-          {school.deadline && (
+          {offerPending(school) ? (
+            <Group gap={8} wrap="nowrap">
+              <span style={{ fontSize: 12, color: ui.body }}>
+                Reply by {formatDate(school.offer_deadline)}
+              </span>
+              <DeadlineChip deadline={school.offer_deadline} status={OFFER_PENDING} />
+            </Group>
+          ) : school.deadline ? (
             <Group gap={8} wrap="nowrap">
               <span style={{ fontSize: 12, color: ui.body }}>
                 {formatDate(school.deadline)}
               </span>
               <DeadlineChip deadline={school.deadline} status={school.status} />
             </Group>
-          )}
+          ) : null}
         </Stack>
       </div>
     );

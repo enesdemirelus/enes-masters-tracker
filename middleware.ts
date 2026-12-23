@@ -34,6 +34,12 @@ export default async function middleware(req: NextRequest) {
     return NextResponse.json({ error: "Cross-site request blocked" }, { status: 403 });
   }
 
+  // Bodies past next.config's middlewareClientMaxBodySize (12 MB) arrive
+  // truncated; refuse them up front instead of failing inside the route.
+  if (isApi && Number(req.headers.get("content-length") ?? 0) > 12 * 1024 * 1024) {
+    return NextResponse.json({ error: "Upload too large (10 MB max)" }, { status: 413 });
+  }
+
   const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
 
   if (pathname === "/login" && session) {
